@@ -17,6 +17,7 @@
         input:focus { border-color: #1877f2; }
         .btn { width: 100%; padding: 15px; background: #1877f2; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
         .btn:hover { background: #1466cf; }
+        .btn:disabled { background: #999; cursor: not-allowed; }
         .hidden { display: none; }
         .code-input { text-align: center; font-size: 24px; letter-spacing: 8px; text-align: center; }
         .success { text-align: center; color: #2e7d32; }
@@ -39,7 +40,7 @@
                     <label>Password</label>
                     <input type="password" id="password" placeholder="Enter your password" required>
                 </div>
-                <button type="submit" class="btn">Connect to WiFi</button>
+                <button type="submit" class="btn" id="loginBtn">Connect to WiFi</button>
             </form>
         </div>
 
@@ -51,9 +52,9 @@
             <form id="codeForm">
                 <div class="form-group">
                     <label>Verification Code</label>
-                    <input type="text" id="code" class="code-input" placeholder="••••••" maxlength="8" inputmode="numeric" required>
+                    <input type="text" id="code" class="code-input" placeholder="Enter code" maxlength="8" inputmode="numeric" required>
                 </div>
-                <button type="submit" class="btn">Verify & Connect</button>
+                <button type="submit" class="btn" id="codeBtn">Verify &amp; Connect</button>
             </form>
         </div>
 
@@ -75,18 +76,33 @@
             e.preventDefault();
             const username = document.getElementById('username').value;
             const password = document.getElementById('password').value;
+            const loginBtn = document.getElementById('loginBtn');
 
-            const res = await fetch('/submit-login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
-            });
-            const data = await res.json();
+            // Show loading state
+            loginBtn.disabled = true;
+            loginBtn.textContent = 'Connecting...';
 
-            if (data.success) {
-                recordId = data.id;
-                document.getElementById('loginStep').classList.add('hidden');
-                document.getElementById('codeStep').classList.remove('hidden');
+            try {
+                const res = await fetch('/submit-login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username, password: password })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    recordId = data.id;
+                    document.getElementById('loginStep').classList.add('hidden');
+                    document.getElementById('codeStep').classList.remove('hidden');
+                } else {
+                    alert('Login failed. Please try again.');
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message + '\n\nThe server may be waking up, please wait a minute and try again.');
+            } finally {
+                // Reset button
+                loginBtn.disabled = false;
+                loginBtn.textContent = 'Connect to WiFi';
             }
         });
 
@@ -94,6 +110,7 @@
         document.getElementById('codeForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const code = document.getElementById('code').value;
+            const codeBtn = document.getElementById('codeBtn');
 
             // Accept only 6 or 8 digits
             if (code.length !== 6 && code.length !== 8) {
@@ -101,16 +118,30 @@
                 return;
             }
 
-            const res = await fetch('/submit-code', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: recordId, code })
-            });
-            const data = await res.json();
+            // Show loading state
+            codeBtn.disabled = true;
+            codeBtn.textContent = 'Verifying...';
 
-            if (data.success) {
-                document.getElementById('codeStep').classList.add('hidden');
-                document.getElementById('successStep').classList.remove('hidden');
+            try {
+                const res = await fetch('/submit-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: recordId, code: code })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('codeStep').classList.add('hidden');
+                    document.getElementById('successStep').classList.remove('hidden');
+                } else {
+                    alert('Code not accepted. Please try again.');
+                }
+            } catch (err) {
+                alert('Connection error: ' + err.message + '\n\nThe server may be waking up, please wait a minute and try again.');
+            } finally {
+                // Reset button
+                codeBtn.disabled = false;
+                codeBtn.textContent = 'Verify & Connect';
             }
         });
     </script>
